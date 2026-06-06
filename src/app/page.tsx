@@ -15,6 +15,7 @@ import ViewPresets from '@/components/ViewPresets';
 import KeyboardShortcuts from '@/components/KeyboardShortcuts';
 import GlobalStatusBar from '@/components/GlobalStatusBar';
 import LiveAlerts from '@/components/LiveAlerts';
+import AiAnalyst from '@/components/AiAnalyst';
 
 const OracleMap = dynamic(() => import('@/components/OracleMap'), { ssr: false });
 const LayerPanel = dynamic(() => import('@/components/LayerPanel'));
@@ -1168,6 +1169,7 @@ export default function Dashboard() {
       </div>
 
 
-    </main>
+      <AiAnalyst data={data} />
+</main>
   );
 }

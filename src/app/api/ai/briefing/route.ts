@@ -60,14 +60,8 @@ setInterval(() => {
    ───────────────────────────────────────────────────────────── */
 
 function getEnvApiKeys(): string[] {
-  const keys: string[] = [];
-  for (let i = 1; i <= 8; i++) {
-    const key = process.env[`GEMINI_API_KEY_${i}`];
-    if (key && key.trim().length > 0) {
-      keys.push(key.trim());
-    }
-  }
-  return keys;
+  const key = process.env.OPENROUTER_API_KEY;
+  return key ? [key.trim()] : [];
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -119,7 +113,7 @@ export async function POST(
     );
   }
 
-  const userKey = request.headers.get('x-gemini-key')?.trim();
+  const userKey = request.headers.get('x-openrouter-key')?.trim();
   let apiKey: string;
 
   if (userKey && userKey.length > 0) {
@@ -130,7 +124,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            'No Gemini API key configured. Set GEMINI_API_KEY_1 in environment or provide a key via the settings panel.',
+            'No OpenRouter API key configured. Set OPENROUTER_API_KEY_UNUSED_1 in environment or provide a key via the settings panel.',
           code: 'NO_API_KEY',
         },
         { status: 503 }

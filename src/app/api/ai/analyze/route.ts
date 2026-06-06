@@ -61,14 +61,8 @@ setInterval(() => {
    ───────────────────────────────────────────────────────────── */
 
 function getEnvApiKeys(): string[] {
-  const keys: string[] = [];
-  for (let i = 1; i <= 8; i++) {
-    const key = process.env[`GEMINI_API_KEY_${i}`];
-    if (key && key.trim().length > 0) {
-      keys.push(key.trim());
-    }
-  }
-  return keys;
+  const key = process.env.OPENROUTER_API_KEY;
+  return key ? [key.trim()] : [];
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -126,7 +120,7 @@ export async function POST(
   }
 
   // Determine API key — user-provided header takes priority
-  const userKey = request.headers.get('x-gemini-key')?.trim();
+  const userKey = request.headers.get('x-openrouter-key')?.trim();
   let apiKey: string;
 
   if (userKey && userKey.length > 0) {
@@ -137,7 +131,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            'No Gemini API key configured. Set GEMINI_API_KEY_1 in environment or provide a key via the settings panel.',
+            'No OpenRouter API key configured. Set OPENROUTER_API_KEY in environment or provide via settings.',
           code: 'NO_API_KEY',
         },
         { status: 503 }
@@ -171,15 +165,16 @@ export async function POST(
     );
   }
 
-  // Call Gemini
+  // Call OpenRouter
   try {
+    const model = (body as {query:string;context:IntelligenceContext;model?:string}).model || 'meta-llama/llama-3.3-70b-instruct:free';
     const client = createGeminiClient(apiKey);
-    const analysis = await analyzeIntelligence(client, body.context, body.query.trim());
+    const analysis = await analyzeIntelligence(client, body.context, body.query.trim(), model);
 
     return NextResponse.json(
       {
         analysis,
-        model: 'gemini-2.0-flash',
+        model: 'openrouter',
         timestamp: new Date().toISOString(),
       },
       {
@@ -192,14 +187,14 @@ export async function POST(
     const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
 
     // Detect specific Gemini error types
-    if (message.includes('API_KEY_INVALID') || message.includes('API key not valid')) {
+    if (message.includes('401') || message.includes('API key not valid')) {
       return NextResponse.json(
         { error: 'Invalid Gemini API key. Please check your configuration.', code: 'INVALID_KEY' },
         { status: 401 }
       );
     }
 
-    if (message.includes('RESOURCE_EXHAUSTED') || message.includes('quota')) {
+    if (message.includes('429') || message.includes('quota')) {
       return NextResponse.json(
         {
           error: 'Gemini API quota exhausted. Try again later or provide your own API key.',
@@ -209,17 +204,17 @@ export async function POST(
       );
     }
 
-    if (message.includes('SAFETY')) {
+    if (message.includes('SAFETY') || message.includes('content_filter')) {
       return NextResponse.json(
         {
-          error: 'Response blocked by Gemini safety filters. Try rephrasing your query.',
+          error: 'Response blocked by content filters. Try rephrasing your query.',
           code: 'SAFETY_BLOCKED',
         },
         { status: 422 }
       );
     }
 
-    console.error('[ORACLE AI] Analysis error:', message);
+    console.error('[ORACLE AI/OR] Analysis error:', message);
     return NextResponse.json(
       { error: 'Intelligence analysis failed. Please try again.', code: 'ANALYSIS_FAILED' },
       { status: 500 }
