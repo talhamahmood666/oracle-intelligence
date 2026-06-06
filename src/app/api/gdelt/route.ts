@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 
 /**
- * OSIRIS — Real-Time Geopolitical Events (GDELT 2.0 GeoJSON API)
+ * ORACLE — Real-Time Geopolitical Events (GDELT 2.0 GeoJSON API)
  * Source: GDELT Project — completely free, no auth required
  * Replaces the old RSS scraper with actual GDELT geo-coded events.
  */
@@ -71,7 +71,7 @@ export async function GET() {
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
     });
   } catch (error) {
-    console.error('[OSIRIS] GDELT fetch error:', error);
+    console.error('[ORACLE] GDELT fetch error:', error);
     return NextResponse.json({ events: [], total: 0, error: 'GDELT unavailable' }, { status: 500 });
   }
 }
