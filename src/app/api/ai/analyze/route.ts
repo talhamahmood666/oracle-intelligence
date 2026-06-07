@@ -7,12 +7,15 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+
 import {
+
   createGeminiClient,
   rotateApiKey,
   analyzeIntelligence,
   type IntelligenceContext,
 } from '@/lib/ai-engine';
+export const maxDuration = 60;
 
 export const dynamic = 'force-dynamic';
 

@@ -172,6 +172,7 @@ async function callOpenRouter(
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
+      reasoning: { enabled: false },
     }),
   });
   if (!res.ok) {
