@@ -195,7 +195,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [keySaved, setKeySaved] = useState(false);
-  const [selectedModel, setSelectedModel] = useState<string>('meta-llama/llama-3.3-70b-instruct:free');
+  const [selectedModel, setSelectedModel] = useState<string>('poolside/laguna-m.1:free');
   const [models, setModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
 
@@ -256,7 +256,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
       const res = await fetch('/api/ai/analyze', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ query, context, model: localStorage.getItem('oracle-model') || 'meta-llama/llama-3.3-70b-instruct:free' }),
+        body: JSON.stringify({ query, context, model: localStorage.getItem('oracle-model') || 'poolside/laguna-m.1:free' }),
       });
 
       const json = await res.json();

@@ -6,7 +6,7 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
-import { GoogleGenerativeAI, type GenerativeModel } from '@google/generative-ai';
+// OpenRouter via direct fetch (no SDK)
 
 /* ─────────────────────────────────────────────────────────────
    Data Interfaces — Zero `any` types
@@ -143,8 +143,43 @@ Analyze the provided data thoroughly. Be specific — reference actual events, m
    Client Factory
    ───────────────────────────────────────────────────────────── */
 
-export function createGeminiClient(apiKey: string): GoogleGenerativeAI {
-  return new GoogleGenerativeAI(apiKey);
+export interface OpenRouterClient { apiKey: string; }
+
+export function createGeminiClient(apiKey: string): OpenRouterClient {
+  return { apiKey };
+}
+
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const DEFAULT_MODEL = 'poolside/laguna-m.1:free';
+
+async function callOpenRouter(
+  apiKey: string,
+  system: string,
+  user: string,
+  model: string
+): Promise<string> {
+  const res = await fetch(OPENROUTER_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://oracle-intelligence.vercel.app',
+      'X-Title': 'Oracle Intelligence',
+    },
+    body: JSON.stringify({
+      model: model || DEFAULT_MODEL,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`OpenRouter ${res.status}: ${body}`);
+  }
+  const data = await res.json();
+  return data?.choices?.[0]?.message?.content ?? '';
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -218,15 +253,11 @@ function serializeContext(context: IntelligenceContext): string {
    ───────────────────────────────────────────────────────────── */
 
 export async function analyzeIntelligence(
-  client: GoogleGenerativeAI,
+  client: OpenRouterClient,
   context: IntelligenceContext,
-  userQuery: string
+  userQuery: string,
+  model?: string
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  });
-
   const contextData = serializeContext(context);
 
   const prompt = `## CURRENT OPERATIONAL DATA
@@ -237,9 +268,7 @@ ${userQuery}
 
 Provide your intelligence assessment based on the operational data above and the analyst's query.`;
 
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  return callOpenRouter(client.apiKey, SYSTEM_PROMPT, prompt, model || DEFAULT_MODEL);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -247,14 +276,10 @@ Provide your intelligence assessment based on the operational data above and the
    ───────────────────────────────────────────────────────────── */
 
 export async function generateBriefing(
-  client: GoogleGenerativeAI,
-  context: IntelligenceContext
+  client: OpenRouterClient,
+  context: IntelligenceContext,
+  model?: string
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  });
-
   const contextData = serializeContext(context);
 
   const prompt = `${BRIEFING_PROMPT}
@@ -264,7 +289,5 @@ ${contextData}
 
 Generate the briefing now.`;
 
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  return callOpenRouter(client.apiKey, SYSTEM_PROMPT, prompt, model || DEFAULT_MODEL);
 }
