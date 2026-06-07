@@ -67,6 +67,31 @@ const ZuluClock = () => {
   return <span className="text-[var(--cyan-primary)] font-bold tabular-nums">{time || 'ZULU --:--:--Z'}</span>;
 };
 
+const LiveSync = ({ dataVersion }: { dataVersion: number }) => {
+  const [secs, setSecs] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const lastVer = useRef(dataVersion);
+  useEffect(() => {
+    if (dataVersion !== lastVer.current) {
+      lastVer.current = dataVersion;
+      setSecs(0);
+      setFlash(true);
+      const t = setTimeout(() => setFlash(false), 600);
+      return () => clearTimeout(t);
+    }
+  }, [dataVersion]);
+  useEffect(() => {
+    const iv = setInterval(() => setSecs(s => s + 1), 1000);
+    return () => clearInterval(iv);
+  }, []);
+  return (
+    <span className="flex items-center gap-1">
+      <span className={flash ? 'text-[var(--alert-green)]' : 'text-[var(--text-muted)]'} style={{ transition: 'color 0.3s' }}>●</span>
+      SYNC <span className="tabular-nums text-[var(--cyan-primary)]">{secs}s</span>
+    </span>
+  );
+};
+
 /** Real entity count — no fake throughput metrics */
 const ActiveEntityCount = ({ data }: { data: Record<string, unknown[]> }) => {
   const count = useMemo(() => {
@@ -332,9 +357,12 @@ export default function Dashboard() {
 
     // Polling — OPTIMIZED intervals to minimize edge requests
     const intervals = [
-      setInterval(() => fetchEndpoint('/api/earthquakes'), 900000),  // 15 min (was 5)
-      setInterval(() => fetchEndpoint('/api/news'), 1800000),        // 30 min (was 10)
-      setInterval(() => fetchEndpoint('/api/markets', d => ({ markets: d })), 900000), // 15 min (was 5)
+      setInterval(() => fetchEndpoint('/api/earthquakes'), 60000),   // 60s
+      setInterval(() => fetchEndpoint('/api/news'), 120000),         // 120s
+      setInterval(() => fetchEndpoint('/api/markets', d => ({ markets: d })), 60000), // 60s
+      setInterval(() => { if (layerFetchedRef.current.has('flights')) fetchEndpoint('/api/flights'); }, 30000), // 30s
+      setInterval(() => { if (layerFetchedRef.current.has('satellites')) fetchEndpoint('/api/satellites'); }, 120000), // 120s
+      setInterval(() => { if (layerFetchedRef.current.has('gdelt')) fetchEndpoint('/api/gdelt', d => ({ gdelt: d.events })); }, 120000), // 120s
     ];
     return () => {
       clearTimeout(marketTimer);
@@ -818,6 +846,8 @@ export default function Dashboard() {
         </span>
 
         <span className="flex items-center gap-1">SYS: <span className={backendStatus === 'connected' ? 'text-[var(--alert-green)]' : 'text-[var(--alert-red)]'}>{backendStatus.toUpperCase()}</span></span>
+
+        <LiveSync dataVersion={dataVersion} />
 
         {spaceWeather && <span className="hidden lg:inline">SOLAR: <span style={{ color: spaceWeather.storm_color, fontWeight: 700 }}>Kp{spaceWeather.kp_index}</span></span>}
 
