@@ -20,6 +20,26 @@ type Link = { source: string; target: string; label: string };
 
 const nid = (type: string, id: string) => `${type}:${id}`;
 
+// MMSI Maritime Identification Digits (first 3) -> country. Partial table; common flags.
+const MMSI_MID: Record<string, string> = {
+  '201':'Albania','205':'Belgium','209':'Cyprus','210':'Cyprus','211':'Germany','219':'Denmark','220':'Denmark',
+  '224':'Spain','227':'France','228':'France','230':'Finland','232':'United Kingdom','233':'United Kingdom',
+  '235':'United Kingdom','236':'Gibraltar','237':'Greece','239':'Greece','240':'Greece','241':'Greece',
+  '244':'Netherlands','245':'Netherlands','247':'Italy','248':'Malta','249':'Malta','256':'Malta',
+  '257':'Norway','258':'Norway','259':'Norway','266':'Sweden','269':'Switzerland','271':'Turkey','272':'Ukraine',
+  '273':'Russia','304':'Antigua and Barbuda','305':'Antigua and Barbuda','309':'Bahamas','311':'Bahamas',
+  '341':'Saint Kitts and Nevis','351':'Panama','352':'Panama','353':'Panama','354':'Panama','355':'Panama',
+  '356':'Panama','357':'Panama','370':'Panama','371':'Panama','372':'Panama','373':'Panama',
+  '374':'Panama','412':'China','413':'China','414':'China','416':'Taiwan','431':'Japan','432':'Japan',
+  '440':'South Korea','441':'South Korea','477':'Hong Kong','525':'Indonesia','533':'Malaysia',
+  '563':'Singapore','564':'Singapore','565':'Singapore','566':'Singapore','538':'Marshall Islands',
+  '636':'Liberia','637':'Liberia','657':'Nigeria','710':'Brazil','725':'Chile','338':'United States',
+  '366':'United States','367':'United States','368':'United States','369':'United States','316':'Canada',
+  '503':'Australia','512':'New Zealand','419':'India','405':'Bangladesh','422':'Iran','428':'Israel',
+  '470':'United Arab Emirates','403':'Saudi Arabia','508':'Brunei','574':'Vietnam','567':'Thailand',
+};
+
+
 async function jget(url: string, ms = 8000): Promise<any | null> {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(ms), headers: { 'User-Agent': 'oracle-intel' } });
@@ -117,6 +137,35 @@ async function enrichCountry(id: string) {
   return { nodes, links };
 }
 
+async function enrichVessel(id: string, sp: URLSearchParams) {
+  const nodes: Node[] = [];
+  const links: Link[] = [];
+  const mmsi = (sp.get('mmsi') || '').trim();
+  const flagParam = (sp.get('flag') || '').trim();
+  const dest = (sp.get('destination') || '').trim();
+  const root: Node = { id: nid('vessel', id), label: id, type: 'vessel', properties: {} };
+  nodes.push(root);
+
+  const flagCountry = (mmsi.length >= 3 ? MMSI_MID[mmsi.slice(0, 3)] : '') || flagParam;
+  root.properties = {
+    mmsi: mmsi || 'n/a',
+    flag: flagCountry || flagParam || 'Unknown',
+    destination: dest || 'n/a',
+  };
+
+  if (flagCountry) {
+    const cId = nid('country', flagCountry);
+    nodes.push({ id: cId, label: flagCountry, type: 'country', properties: { role: 'Flag State' } });
+    links.push({ source: root.id, target: cId, label: 'flagged in' });
+  }
+  if (dest) {
+    const dId = nid('event', `dest:${dest}`);
+    nodes.push({ id: dId, label: dest, type: 'event', properties: { role: 'Declared Destination' } });
+    links.push({ source: root.id, target: dId, label: 'bound for' });
+  }
+  return { nodes, links };
+}
+
 function stub(type: string, id: string) {
   return {
     nodes: [{ id: nid(type, id), label: id, type, properties: { note: 'No keyless enrichment source for this entity type' } }],
@@ -146,6 +195,7 @@ export async function GET(req: Request) {
     if (type === 'aircraft') result = await enrichAircraft(id, searchParams);
     else if (type === 'ip') result = await enrichIp(id);
     else if (type === 'country') result = await enrichCountry(id);
+    else if (type === 'vessel') result = await enrichVessel(id, searchParams);
     else result = stub(type, id);
 
     return NextResponse.json(result, {
