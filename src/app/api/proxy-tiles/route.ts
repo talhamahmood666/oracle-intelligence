@@ -18,16 +18,14 @@ export async function GET(request: NextRequest) {
     const response = await fetch(targetUrl.toString(), {
       headers: {
         'Accept': '*/*',
-        'User-Agent': 'Oracle-Tile-Proxy/1.0',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Referer': 'https://basemaps.cartocdn.com/',
+        'Origin': 'https://basemaps.cartocdn.com',
       },
-      // Using Next.js fetch cache options to heavily cache tiles locally
-      next: {
-        revalidate: 31536000, // Cache for 1 year
-      }
     });
 
     if (!response.ok) {
-      return NextResponse.json({ error: 'Failed to fetch tile' }, { status: response.status });
+      return NextResponse.json({ error: 'Failed to fetch tile', status: response.status, statusText: response.statusText }, { status: response.status });
     }
 
     const data = await response.arrayBuffer();
